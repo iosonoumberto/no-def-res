@@ -1,0 +1,394 @@
+<configuration-text>
+## Last changed: 2026-01-08 13:17:56 PST
+version 23.4R2.9;
+groups {
+    member0 {
+        system {
+            host-name s1;
+            backup-router 10.49.255.254;
+        }
+        interfaces {
+            fxp0 {
+                unit 0 {
+                    family inet {
+                        address 10.49.232.221/19;
+                    }
+                }
+            }
+        }
+    }
+    global {
+        system {
+            root-authentication {
+                encrypted-password "$1$ZUlES4dp$OUwWo1g7cLoV/aMWpHUnC/";
+            }
+            login {
+                class wheel {
+                    permissions snmp;
+                }
+                user regress {
+                    uid 928;
+                    class superuser;
+                    shell csh;
+                    authentication {
+                        encrypted-password "$1$kPU..$w.4FGRAGanJ8U4Yq6sbj7.";
+                    }
+                }
+                user remote {
+                    uid 2000;
+                    class super-user;
+                }
+            }
+            services {
+                netconf {
+                    ssh;
+                }
+                ssh {
+                    root-login allow;
+                }
+                finger;
+                ftp;
+                rlogin;
+                telnet;
+                xnm-clear-text;
+            }
+            domain-name englab.juniper.net;
+            domain-search [ englab.juniper.net juniper.net jnpr.net ];
+            time-zone America/Los_Angeles;
+            debugger-on-break;
+            dump-on-panic;
+            authentication-order [ password radius ];
+            name-server {
+                10.49.32.95;
+                10.49.32.97;
+            }
+            radius-server {
+                10.48.144.16 secret "$9$TQ/t1IcSrKAt0IRheK8X7VYgaZDm5zNdiqmTn6";
+                10.48.144.17 secret "$9$GqUqf3nCApOPfQn690ORhSeWL7-boZDylsgoGHk";
+            }
+            syslog {
+                host log {
+                    kernel info;
+                    any notice;
+                    pfe info;
+                    interactive-commands any;
+                }
+                file messages {
+                    kernel info;
+                    any notice;
+                    authorization info;
+                    pfe info;
+                    archive world-readable;
+                }
+                file security {
+                    interactive-commands any;
+                    archive world-readable;
+                }
+            }
+            processes {
+                routing enable;
+                ntp enable;
+                management enable;
+                watchdog enable;
+                snmp enable;
+                inet-process enable;
+                mib-process enable;
+            }
+            ntp {
+                boot-server 66.129.255.75;
+                server 66.129.255.75;
+                server 172.29.131.60;
+                server 172.29.135.60;
+            }
+        }
+        chassis {
+            dump-on-panic;
+        }
+        snmp {
+            location "Systest lab";
+            contact "Jay Lloyd";
+            interface fxp0.0;
+            community public {
+                authorization read-only;
+            }
+            community private {
+                authorization read-write;
+            }
+        }
+        routing-options {
+            static {
+                /* corperate and alpha net */
+                route 172.16.0.0/12 {
+                    next-hop 10.49.255.254;
+                    retain;
+                    no-readvertise;
+                }
+                /* eng lab nets */
+                route 192.168.0.0/16 {
+                    next-hop 10.49.255.254;
+                    retain;
+                    no-readvertise;
+                }
+                /* IT Networks */
+                route 10.0.0.0/8 {
+                    next-hop 10.49.255.254;
+                    retain;
+                    no-readvertise;
+                }
+                /* Sacramento */
+                route 66.129.0.0/16 {
+                    next-hop 10.49.255.254;
+                    retain;
+                    no-readvertise;
+                }
+            }
+        }
+    }
+}
+apply-groups [ global member0 ];
+system {
+    ports {
+        console log-out-on-disconnect;
+    }
+}
+interfaces {
+    ge-0/0/0 {
+        flexible-vlan-tagging;
+        encapsulation flexible-ethernet-services;
+        unit 100 {
+            vlan-id 100;
+            family inet {
+                address 172.19.1.1/31;
+            }
+        }
+        unit 200 {
+            vlan-id 200;
+            family inet {
+                address 172.20.1.1/31;
+            }
+        }
+    }
+    ge-0/0/1 {
+        flexible-vlan-tagging;
+        encapsulation flexible-ethernet-services;
+        unit 100 {
+            vlan-id 100;
+            family inet {
+                address 172.19.3.1/31;
+            }
+        }
+        unit 200 {
+            vlan-id 200;
+            family inet {
+                address 172.20.3.1/31;
+            }
+        }
+    }
+    ge-0/0/2 {
+        unit 0 {
+            family inet {
+                address 192.168.5.0/31;
+            }
+            family mpls;
+        }
+    }
+    lo0 {
+        unit 0 {
+            family inet {
+                address 1.1.1.1/32;
+            }
+        }
+    }
+}
+policy-options {
+    policy-statement ce-imp {
+        term no-bh {
+            then {
+                community add no-bh;
+                accept;
+            }
+        }
+    }
+    policy-statement lb {
+        then {
+            load-balance per-packet;
+        }
+    }
+    policy-statement mob-exp {
+        term bgp {
+            from protocol bgp;
+            then {
+                community delete no-bh;
+                community add mob;
+                accept;
+            }
+        }
+        then reject;
+    }
+    policy-statement mob-imp {
+        term bgp {
+            from {
+                protocol bgp;
+                community mob;
+            }
+            then accept;
+        }
+        then reject;
+    }
+    policy-statement mob-inet0 {
+        term bgp {
+            from protocol bgp;
+            then accept;
+        }
+        then reject;
+    }
+    policy-statement mob-no-bh {
+        term stc {
+            from {
+                protocol static;
+                tag 999;
+            }
+            then accept;
+        }
+        term direct {
+            from protocol [ direct local ];
+            then accept;
+        }
+        then reject;
+    }
+    policy-statement no-def-resolve {
+        term no-def {
+            from {
+                route-filter 0.0.0.0/0 exact;
+            }
+            then reject;
+        }
+        then accept;
+    }
+    policy-statement rr-exp {
+        term bgp-mob {
+            from protocol bgp;
+            then {
+                community delete no-bh;
+                accept;
+            }
+        }
+    }
+    community mob members target:3269:101;
+    community no-bh members 100:100;
+}
+routing-instances {
+    mob {
+        instance-type vrf;
+        routing-options {
+            resolution {
+                rib mob.inet.0 {
+                    import no-def-resolve;
+                }
+            }
+            interface-routes {
+                rib-group inet mob-no-bh;
+            }
+            static {
+                rib-group mob-no-bh;
+                route 0.0.0.0/0 next-table inet.0;
+                route 100.64.1.100/32 {
+                    qualified-next-hop 172.20.1.0;
+                    qualified-next-hop 172.20.3.0;
+                    bfd-liveness-detection {
+                        multiplier 3;
+                        echo-lite {
+                            minimum-interval 500;
+                        }
+                    }
+                    tag 999;
+                }
+            }
+            protect core;
+        }
+        protocols {
+            bgp {
+                group s {
+                    type external;
+                    accept-remote-nexthop;
+                    inactive: import ce-imp;
+                    family inet {
+                        unicast {
+                            rib-group mob-inet0;
+                        }
+                    }
+                    peer-as 65123;
+                    neighbor 172.19.1.0;
+                    neighbor 172.19.3.0;
+                }
+            }
+        }
+        interface ge-0/0/0.100;
+        interface ge-0/0/0.200;
+        interface ge-0/0/1.100;
+        interface ge-0/0/1.200;
+        route-distinguisher 1.1.1.1:101;
+        vrf-import mob-imp;
+        vrf-export mob-exp;
+    }
+    no-bh {
+        instance-type virtual-router;
+    }
+}
+routing-options {
+    rib inet.0;
+    resolution {
+        scheme no-bh {
+            resolution-ribs no-bh.inet.0;
+            mapping-community 100:100;
+        }
+    }
+    autonomous-system 3269;
+    rib-groups {
+        mob-inet0 {
+            import-rib [ mob.inet.0 inet.0 ];
+            import-policy mob-inet0;
+        }
+        mob-no-bh {
+            import-rib [ mob.inet.0 no-bh.inet.0 ];
+            import-policy mob-no-bh;
+        }
+    }
+    forwarding-table {
+        export lb;
+    }
+}
+protocols {
+    bgp {
+        group rr {
+            type internal;
+            local-address 1.1.1.1;
+            family inet {
+                unicast;
+            }
+            family inet-vpn {
+                unicast;
+            }
+            export rr-exp;
+            neighbor 3.3.3.3;
+        }
+    }
+    ldp {
+        interface ge-0/0/2.0;
+        interface lo0.0;
+    }
+    mpls {
+        interface ge-0/0/2.0;
+    }
+    ospf {
+        area 0.0.0.0 {
+            interface lo0.0 {
+                passive;
+            }
+            interface ge-0/0/2.0 {
+                interface-type p2p;
+            }
+        }
+    }
+}
+</configuration-text>
